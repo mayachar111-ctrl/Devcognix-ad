@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Anacog · Buyer Finder by DevCognix</title>
+<style>
+:root{--bg:#FAFAF8;--ink:#0F0F0F;--card:#fff;--mute:#6b6b6b;--line:#e7e5e0;--or:#FF5A1F}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#0F0F0F;color:#fff;padding:18px 18px 16px}
+header h1{margin:0;font-size:24px;letter-spacing:.5px}header h1 span{color:var(--or)}
+header p{margin:4px 0 0;color:#bbb;font-size:13px}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,textarea,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.row{grid-template-columns:1fr}}
+button{border:0;border-radius:10px;padding:12px 16px;font:600 15px system-ui;cursor:pointer}
+.go{background:var(--or);color:#fff;width:100%;margin-top:14px}.go:disabled{opacity:.6}
+.ghost{background:#f0eeea;color:var(--ink);padding:8px 12px;font-size:13px}
+h2{font-size:17px;margin:0 0 10px}h2 i{font-style:normal;color:var(--or)}
+.ind{border-bottom:1px solid var(--line);padding:9px 0}.ind:last-child{border:0}
+.bar{height:7px;background:#eee;border-radius:9px;margin:5px 0}.bar b{display:block;height:100%;background:var(--or);border-radius:9px}
+.chips span{display:inline-block;background:#f3f1ec;border-radius:20px;padding:5px 11px;margin:3px 4px 3px 0;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--mute);font-weight:600}
+.tw{overflow-x:auto}ul{margin:0;padding-left:18px}
+.pitch{white-space:pre-wrap;background:#f7f6f2;border-radius:10px;padding:12px}
+.muted{color:var(--mute);font-size:13px}.err{color:#b42318}
+.hist button{margin:3px 4px 3px 0}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<header><h1>Ana<span>cog</span></h1><p>Paste any business → get its best industries, buyers &amp; pitch. · DevCognix</p></header>
+<main>
+<div class="card">
+  <details id="keybox"><summary>🔑 Gemini API key</summary>
+    <p class="muted">Saved only in this browser. Get one free at aistudio.google.com → Get API key.</p>
+    <input id="key" type="password" placeholder="AIza...">
+    <button class="ghost" style="margin-top:8px" onclick="saveKey()">Save key</button> <span id="keymsg" class="muted"></span>
+  </details>
+</div>
+
+<div class="card">
+  <label>Business name</label><input id="name" placeholder="e.g. Sharma Steel Fabrication">
+  <label>What they sell / do *</label><textarea id="what" placeholder="Products or services, how it works, anything special"></textarea>
+  <div class="row">
+    <div><label>City / area</label><input id="city" placeholder="e.g. Belagavi, Karnataka"></div>
+    <div><label>Price range (₹)</label><input id="price" placeholder="e.g. 50k – 10L"></div>
+  </div>
+  <div class="row">
+    <div><label>Current customers (optional)</label><input id="cur" placeholder="Who buys today"></div>
+    <div><label>Sells to</label><select id="reach"><option>Local city</option><option>State</option><option>All India</option><option>India + export</option></select></div>
+  </div>
+  <label>Extra notes (website text, USP, capacity…)</label><textarea id="notes" style="min-height:60px"></textarea>
+  <button class="go" id="go" onclick="run()">Analyse buyers</button>
+  <div id="status" class="muted" style="margin-top:8px"></div>
+</div>
+
+<div id="out"></div>
+
+<div class="card hist" id="histcard" style="display:none"><h2>Recent</h2><div id="hist"></div></div>
+</main>
+<script>
+const MODELS=["gemini-3.5-flash-lite","gemini-3.5-flash","gemini-flash-lite-latest","gemini-flash-latest"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const SCHEMA={"type":"OBJECT","properties":{
+"summary":{"type":"STRING"},
+"industries":{"type":"ARRAY","items":{"type":"OBJECT","properties":{"name":{"type":"STRING"},"fit":{"type":"INTEGER"},"why":{"type":"STRING"}},"required":["name","fit","why"]}},
+"buyers":{"type":"ARRAY","items":{"type":"OBJECT","properties":{"persona":{"type":"STRING"},"type":{"type":"STRING"},"decision_maker":{"type":"STRING"},"pain":{"type":"STRING"},"budget":{"type":"STRING"}},"required":["persona","type","decision_maker","pain","budget"]}},
+"where_to_find":{"type":"ARRAY","items":{"type":"STRING"}},
+"search_keywords":{"type":"ARRAY","items":{"type":"STRING"}},
+"channels":{"type":"ARRAY","items":{"type":"STRING"}},
+"pitch_en":{"type":"STRING"},"pitch_hi":{"type":"STRING"},
+"avoid":{"type":"ARRAY","items":{"type":"STRING"}}},
+"required":["summary","industries","buyers","where_to_find","search_keywords","channels","pitch_en","pitch_hi","avoid"]};
+
+function saveKey(){localStorage.setItem("anacog_key",$("key").value.trim());$("keymsg").textContent="Saved ✓";$("keybox").open=false}
+(function init(){const k=localStorage.getItem("anacog_key");if(k){$("key").value=k}else{$("keybox").open=true}renderHist()})();
+
+function buildPrompt(b){return `You are Anacog, a sharp B2B/B2C market analyst for Indian businesses. Analyse the business below and identify exactly who buys it.
+Business name: ${b.name||"-"}
+What they sell/do: ${b.what}
+City/area: ${b.city||"-"}
+Price range: ${b.price||"-"}
+Current customers: ${b.cur||"-"}
+Sells to: ${b.reach}
+Notes: ${b.notes||"-"}
+
+Return:
+- summary: 2 lines on the business and its strongest market.
+- industries: top 6 industries/segments ranked, fit 0-100, why in one line.
+- buyers: 5 concrete buyer personas; type = B2B, B2C or B2G; decision_maker = job title or person who signs; pain they solve; typical budget in INR.
+- where_to_find: 6 specific places to find these buyers in India (online + offline: directories, associations, industrial areas, events, groups), specific to the region.
+- search_keywords: 10 exact search terms to find leads on Google Maps / JustDial / IndiaMART.
+- channels: 5 best outreach channels with a short how-to.
+- pitch_en: a short WhatsApp first message in English (max 60 words).
+- pitch_hi: the same pitch in Hindi (Devanagari).
+- avoid: 3 segments not worth chasing and why.
+Be specific and practical, no generic fluff.`}
+
+async function run(){
+  const key=localStorage.getItem("anacog_key")||$("key").value.trim();
+  if(!key){$("keybox").open=true;$("status").innerHTML='<span class="err">Add your Gemini API key first.</span>';return}
+  const b={name:$("name").value.trim(),what:$("what").value.trim(),city:$("city").value.trim(),price:$("price").value.trim(),cur:$("cur").value.trim(),reach:$("reach").value,notes:$("notes").value.trim()};
+  if(!b.what){$("status").innerHTML='<span class="err">Describe what the business sells.</span>';return}
+  $("go").disabled=true;$("status").textContent="Analysing… (10–30 sec)";$("out").innerHTML="";
+  try{
+    let r,d;
+    for(const m of MODELS){
+      r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({contents:[{parts:[{text:buildPrompt(b)}]}],generationConfig:{responseMimeType:"application/json",responseSchema:SCHEMA,temperature:0.6}})});
+      d=await r.json();
+      if(r.ok||r.status!==404)break;
+    }
+    if(!r.ok)throw new Error(d.error?.message||("HTTP "+r.status));
+    const j=JSON.parse(d.candidates[0].content.parts[0].text);
+    render(j,b);saveHist(b,j);$("status").textContent="";
+  }catch(e){$("status").innerHTML='<span class="err">Error: '+esc(e.message)+'</span>'}
+  $("go").disabled=false;
+}
+
+function render(j,b){
+  const title=esc(b.name||"This business");
+  let h=`<div class="card"><h2>${title} <i>· buyer map</i></h2><p>${esc(j.summary)}</p>
+  <button class="ghost" onclick="copyAll()">Copy report</button> <button class="ghost" onclick="window.print()">Save PDF</button></div>`;
+  h+=`<div class="card"><h2>Top industries</h2>`+j.industries.sort((a,b)=>b.fit-a.fit).map(i=>`<div class="ind"><b>${esc(i.name)}</b> <span class="muted">${i.fit}/100</span><div class="bar"><b style="width:${Math.max(0,Math.min(100,i.fit))}%"></b></div><div class="muted">${esc(i.why)}</div></div>`).join("")+`</div>`;
+  h+=`<div class="card"><h2>Buyer personas</h2><div class="tw"><table><tr><th>Buyer</th><th>Type</th><th>Decides</th><th>Pain</th><th>Budget</th></tr>`+j.buyers.map(p=>`<tr><td><b>${esc(p.persona)}</b></td><td>${esc(p.type)}</td><td>${esc(p.decision_maker)}</td><td>${esc(p.pain)}</td><td>${esc(p.budget)}</td></tr>`).join("")+`</table></div></div>`;
+  h+=`<div class="card"><h2>Where to find them</h2><ul>`+j.where_to_find.map(x=>`<li>${esc(x)}</li>`).join("")+`</ul></div>`;
+  h+=`<div class="card"><h2>Lead search keywords</h2><div class="chips">`+j.search_keywords.map(x=>`<span>${esc(x)}</span>`).join("")+`</div></div>`;
+  h+=`<div class="card"><h2>Outreach channels</h2><ul>`+j.channels.map(x=>`<li>${esc(x)}</li>`).join("")+`</ul></div>`;
+  h+=`<div class="card"><h2>WhatsApp pitch</h2><div class="pitch">${esc(j.pitch_en)}</div><p><a href="https://wa.me/?text=${encodeURIComponent(j.pitch_en)}" target="_blank">Share on WhatsApp</a></p><div class="pitch">${esc(j.pitch_hi)}</div><p><a href="https://wa.me/?text=${encodeURIComponent(j.pitch_hi)}" target="_blank">Share Hindi on WhatsApp</a></p></div>`;
+  h+=`<div class="card"><h2>Don't chase</h2><ul>`+j.avoid.map(x=>`<li>${esc(x)}</li>`).join("")+`</ul></div>`;
+  $("out").innerHTML=h;window._last={j,b};$("out").scrollIntoView({behavior:"smooth"});
+}
+function copyAll(){const {j,b}=window._last;const t=`ANACOG – ${b.name}\n${j.summary}\n\nINDUSTRIES\n`+j.industries.map(i=>`• ${i.name} (${i.fit}) – ${i.why}`).join("\n")+`\n\nBUYERS\n`+j.buyers.map(p=>`• ${p.persona} [${p.type}] – ${p.decision_maker} – ${p.pain} – ${p.budget}`).join("\n")+`\n\nWHERE\n`+j.where_to_find.map(x=>"• "+x).join("\n")+`\n\nKEYWORDS\n`+j.search_keywords.join(", ")+`\n\nCHANNELS\n`+j.channels.map(x=>"• "+x).join("\n")+`\n\nPITCH\n${j.pitch_en}\n\n${j.pitch_hi}`;navigator.clipboard.writeText(t).then(()=>alert("Copied"))}
+function saveHist(b,j){let h=JSON.parse(localStorage.getItem("anacog_hist")||"[]");h.unshift({b,j,t:Date.now()});localStorage.setItem("anacog_hist",JSON.stringify(h.slice(0,20)));renderHist()}
+function renderHist(){const h=JSON.parse(localStorage.getItem("anacog_hist")||"[]");$("histcard").style.display=h.length?"block":"none";$("hist").innerHTML=h.map((x,i)=>`<button class="ghost" onclick="openHist(${i})">${esc(x.b.name||x.b.what.slice(0,24))}</button>`).join("")}
+function openHist(i){const x=JSON.parse(localStorage.getItem("anacog_hist"))[i];render(x.j,x.b)}
+</script>
+</body>
+</html>
