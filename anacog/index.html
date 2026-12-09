@@ -33,7 +33,7 @@ details summary{cursor:pointer;font-weight:600}
 </style>
 </head>
 <body>
-<header><h1>Ana<span>cog</span></h1><p>Paste any business → get its best industries, buyers &amp; pitch. · DevCognix</p></header>
+<header><h1>Ana<span>cog</span></h1><p>Paste any business → get its best industries, buyers &amp; pitch. · DevCognix</p><nav style="display:flex;gap:8px;margin-top:10px"><a href="../leads/" style="color:#fff;font-size:13px;padding:6px 12px;border:1px solid #333;border-radius:20px;text-decoration:none">1 · Find leads</a><a href="./" style="color:#fff;font-size:13px;padding:6px 12px;border-radius:20px;text-decoration:none;background:#FF5A1F">2 · Analyse</a></nav></header>
 <main>
 <div class="card">
   <details id="keybox"><summary>🔑 Gemini API key</summary>
@@ -79,7 +79,9 @@ const SCHEMA={"type":"OBJECT","properties":{
 "required":["summary","industries","buyers","where_to_find","search_keywords","channels","pitch_en","pitch_hi","avoid"]};
 
 function saveKey(){localStorage.setItem("anacog_key",$("key").value.trim());$("keymsg").textContent="Saved ✓";$("keybox").open=false}
-(function init(){const k=localStorage.getItem("anacog_key");if(k){$("key").value=k}else{$("keybox").open=true}renderHist()})();
+(function init(){const k=localStorage.getItem("anacog_key");if(k){$("key").value=k}else{$("keybox").open=true}renderHist();
+  const u=new URLSearchParams(location.search);let any=false;for(const f of ["name","what","city","price","cur","notes"])if(u.get(f)){$(f).value=u.get(f);any=true}
+  if(any&&u.get("auto")&&k)setTimeout(run,300);})();
 
 function buildPrompt(b){return `You are Anacog, a sharp B2B/B2C market analyst for Indian businesses. Analyse the business below and identify exactly who buys it.
 Business name: ${b.name||"-"}
@@ -116,7 +118,7 @@ async function run(){
       d=await r.json();
       if(r.ok||r.status!==404)break;
     }
-    if(!r.ok)throw new Error(d.error?.message||("HTTP "+r.status));
+    if(!r.ok)throw new Error(r.status===429?"Gemini free quota used up for now. Wait a minute (or till tomorrow for the daily limit), or enable billing on your key at aistudio.google.com.":(d.error?.message||("HTTP "+r.status)));
     const j=JSON.parse(d.candidates[0].content.parts[0].text);
     render(j,b);saveHist(b,j);$("status").textContent="";
   }catch(e){$("status").innerHTML='<span class="err">Error: '+esc(e.message)+'</span>'}

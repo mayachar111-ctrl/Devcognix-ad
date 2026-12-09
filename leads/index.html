@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Anacog Leads · Lead Finder by DevCognix</title>
+<style>
+:root{--bg:#FAFAF8;--ink:#0F0F0F;--card:#fff;--mute:#6b6b6b;--line:#e7e5e0;--or:#FF5A1F;--ok:#12805c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#0F0F0F;color:#fff;padding:18px}
+header h1{margin:0;font-size:24px}header h1 span{color:var(--or)}
+header p{margin:4px 0 0;color:#bbb;font-size:13px}
+nav{display:flex;gap:8px;margin-top:10px}nav a{color:#fff;font-size:13px;padding:6px 12px;border:1px solid #333;border-radius:20px;text-decoration:none}nav a.on{background:var(--or);border-color:var(--or)}
+main{max-width:980px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:600px){.row{grid-template-columns:1fr}}
+button{border:0;border-radius:10px;padding:12px 16px;font:600 15px system-ui;cursor:pointer}
+.go{background:var(--or);color:#fff;width:100%;margin-top:14px}.go:disabled{opacity:.6}
+.ghost{background:#f0eeea;color:var(--ink);padding:8px 12px;font-size:13px;margin:3px 4px 3px 0}
+h2{font-size:17px;margin:0 0 10px}
+.muted{color:var(--mute);font-size:13px}.err{color:#b42318}
+details summary{cursor:pointer;font-weight:600}
+.lead{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#fff}
+.lead h3{margin:0 0 4px;font-size:15.5px}
+.score{float:right;font-weight:700;font-size:13px;padding:3px 9px;border-radius:20px;background:#f3f1ec}
+.score.hi{background:#e3f5ec;color:var(--ok)}.score.mid{background:#fff3e6;color:#a35200}
+.acts a{display:inline-block;font-size:13px;margin:6px 6px 0 0;padding:6px 10px;border-radius:8px;background:#f3f1ec;color:var(--ink);text-decoration:none}
+.acts a.an{background:var(--or);color:#fff}
+.src{display:flex;gap:8px;flex-wrap:wrap}.src label{font-weight:500;display:flex;gap:6px;align-items:center;margin:4px 12px 0 0}.src input{width:auto}
+.ext a{margin-right:10px;font-size:13.5px}
+</style>
+</head>
+<body>
+<header><h1>Ana<span>cog</span> Leads</h1><p>Step 1: find leads by place + industry. Step 2: analyse any lead with Anacog.</p>
+<nav><a class="on" href="./">1 · Find leads</a><a href="../anacog/">2 · Analyse</a></nav></header>
+<main>
+<div class="card">
+  <details id="keybox"><summary>🔑 Data source keys</summary>
+    <p class="muted">Free mode uses OpenStreetMap (real businesses, few phone numbers). For phone numbers, ratings and websites, add a Google <b>Places API</b> key (console.cloud.google.com → enable "Places API (New)" → Credentials). Keys stay only in this browser.</p>
+    <label>Google Places API key (optional)</label><input id="pkey" type="password" placeholder="AIza...">
+    <button class="ghost" style="margin-top:8px" onclick="saveKeys()">Save</button> <span id="keymsg" class="muted"></span>
+  </details>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>Country</label><input id="country" value="India"></div>
+    <div><label>State</label><input id="state" placeholder="e.g. Karnataka"></div>
+  </div>
+  <div class="row">
+    <div><label>City / District *</label><input id="city" placeholder="e.g. Belagavi"></div>
+    <div><label>Area / Locality (optional)</label><input id="area" placeholder="e.g. Udyambag"></div>
+  </div>
+  <label>Industry / Category *</label><select id="cat"></select>
+  <label>Extra keyword (optional)</label><input id="kw" placeholder="e.g. stainless steel, wholesale, 24x7">
+  <div class="row">
+    <div><label>How many leads</label><select id="n"><option>20</option><option selected>40</option><option>60</option></select></div>
+    <div><label>Source</label><div class="src"><label><input type="radio" name="src" value="auto" checked> Auto</label><label><input type="radio" name="src" value="google"> Google</label><label><input type="radio" name="src" value="osm"> Free (OSM)</label></div></div>
+  </div>
+  <button class="go" id="go" onclick="run()">Find leads</button>
+  <div id="status" class="muted" style="margin-top:8px"></div>
+</div>
+
+<div id="out"></div>
+</main>
+<script>
+const CATS=[{"g": "Construction & Real Estate", "items": [{"l": "Builders & Developers", "q": "real estate developers", "osm": ["[\"office\"=\"property_management\"]", "[\"office\"=\"estate_agent\"]"], "rx": "builder|developer|constructions"}, {"l": "Civil Contractors", "q": "civil contractors", "osm": [], "rx": "contractor|constructions"}, {"l": "Architects & Interior Designers", "q": "architects and interior designers", "osm": ["[\"office\"=\"architect\"]", "[\"craft\"=\"interior_decorator\"]"], "rx": "architect|interior"}, {"l": "Real Estate Agents", "q": "real estate agents", "osm": ["[\"office\"=\"estate_agent\"]"], "rx": "realty|estate|properties"}, {"l": "Steel & Metal Fabrication", "q": "steel fabricators", "osm": ["[\"craft\"=\"metal_construction\"]", "[\"craft\"=\"welder\"]"], "rx": "fabricat|steel|engineering works"}, {"l": "Building Materials & Hardware", "q": "building material and hardware stores", "osm": ["[\"shop\"=\"hardware\"]", "[\"shop\"=\"doityourself\"]", "[\"trade\"=\"building_supplies\"]"], "rx": "hardware|cement|tiles"}, {"l": "Electricians & Plumbers", "q": "electrical and plumbing contractors", "osm": ["[\"craft\"=\"electrician\"]", "[\"craft\"=\"plumber\"]"], "rx": "electric|plumb"}]}, {"g": "Manufacturing & Industrial", "items": [{"l": "Manufacturing Units / Factories", "q": "manufacturing companies", "osm": ["[\"man_made\"=\"works\"]", "[\"industrial\"]"], "rx": "industries|manufactur|udyog"}, {"l": "Foundries & Casting", "q": "foundries", "osm": [], "rx": "foundry|casting"}, {"l": "Machine Shops & Engineering", "q": "engineering works machine shop", "osm": ["[\"craft\"=\"metal_construction\"]"], "rx": "engineering|machin|tools"}, {"l": "Plastic & Packaging", "q": "plastic and packaging manufacturers", "osm": [], "rx": "plastic|packag|polymer"}, {"l": "Textile & Garments", "q": "textile and garment manufacturers", "osm": ["[\"shop\"=\"fabric\"]", "[\"craft\"=\"tailor\"]"], "rx": "textile|garment|fabric|apparel"}, {"l": "Furniture Manufacturers", "q": "furniture manufacturers", "osm": ["[\"shop\"=\"furniture\"]", "[\"craft\"=\"carpenter\"]"], "rx": "furniture|wood"}, {"l": "Printing & Packaging Press", "q": "printing press", "osm": ["[\"craft\"=\"printer\"]", "[\"shop\"=\"copyshop\"]"], "rx": "print|offset|graphics"}, {"l": "Chemicals & Paints", "q": "chemical and paint dealers", "osm": ["[\"shop\"=\"paint\"]"], "rx": "chemical|paint"}]}, {"g": "Healthcare", "items": [{"l": "Hospitals", "q": "hospitals", "osm": ["[\"amenity\"=\"hospital\"]"], "rx": "hospital"}, {"l": "Clinics & Doctors", "q": "clinics", "osm": ["[\"amenity\"=\"clinic\"]", "[\"amenity\"=\"doctors\"]", "[\"healthcare\"=\"doctor\"]"], "rx": "clinic|hospital"}, {"l": "Dentists", "q": "dental clinics", "osm": ["[\"amenity\"=\"dentist\"]", "[\"healthcare\"=\"dentist\"]"], "rx": "dental|dentist"}, {"l": "Diagnostic Labs", "q": "diagnostic centres and pathology labs", "osm": ["[\"healthcare\"=\"laboratory\"]"], "rx": "diagnostic|lab|pathology|scan"}, {"l": "Pharmacies / Medical Stores", "q": "pharmacies", "osm": ["[\"amenity\"=\"pharmacy\"]", "[\"shop\"=\"chemist\"]"], "rx": "medical|pharma|chemist"}, {"l": "Eye Care & Opticians", "q": "eye hospitals and opticians", "osm": ["[\"shop\"=\"optician\"]"], "rx": "eye|optic|vision"}, {"l": "Physiotherapy & Wellness", "q": "physiotherapy centres", "osm": ["[\"healthcare\"=\"physiotherapist\"]"], "rx": "physio|wellness|ayurved"}, {"l": "Veterinary", "q": "veterinary clinics", "osm": ["[\"amenity\"=\"veterinary\"]"], "rx": "vet|pet"}]}, {"g": "Education", "items": [{"l": "Schools", "q": "schools", "osm": ["[\"amenity\"=\"school\"]"], "rx": "school|vidyalaya"}, {"l": "Colleges & Universities", "q": "colleges", "osm": ["[\"amenity\"=\"college\"]", "[\"amenity\"=\"university\"]"], "rx": "college|institute|university"}, {"l": "Coaching & Tuition Centres", "q": "coaching classes", "osm": ["[\"amenity\"=\"prep_school\"]"], "rx": "coaching|academy|classes|tuition"}, {"l": "Preschools & Daycare", "q": "preschools", "osm": ["[\"amenity\"=\"kindergarten\"]", "[\"amenity\"=\"childcare\"]"], "rx": "kids|play school|preschool|montessori"}, {"l": "Training & Skill Institutes", "q": "computer training institutes", "osm": [], "rx": "training|computer|skill"}, {"l": "Driving Schools", "q": "driving schools", "osm": ["[\"amenity\"=\"driving_school\"]"], "rx": "driving"}]}, {"g": "Food & Hospitality", "items": [{"l": "Restaurants", "q": "restaurants", "osm": ["[\"amenity\"=\"restaurant\"]"], "rx": "restaurant|dhaba"}, {"l": "Cafes & Bakeries", "q": "cafes and bakeries", "osm": ["[\"amenity\"=\"cafe\"]", "[\"shop\"=\"bakery\"]"], "rx": "cafe|bakery|bakers"}, {"l": "Fast Food & Cloud Kitchens", "q": "fast food", "osm": ["[\"amenity\"=\"fast_food\"]"], "rx": "food|kitchen"}, {"l": "Hotels & Lodges", "q": "hotels", "osm": ["[\"tourism\"=\"hotel\"]", "[\"tourism\"=\"guest_house\"]"], "rx": "hotel|lodge|residency|inn"}, {"l": "Resorts & Homestays", "q": "resorts and homestays", "osm": ["[\"tourism\"=\"resort\"]", "[\"leisure\"=\"resort\"]"], "rx": "resort|homestay"}, {"l": "Banquet Halls & Caterers", "q": "banquet halls and caterers", "osm": ["[\"amenity\"=\"events_venue\"]", "[\"craft\"=\"caterer\"]"], "rx": "banquet|hall|caterer|convention"}, {"l": "Sweet Shops", "q": "sweet shops", "osm": ["[\"shop\"=\"confectionery\"]", "[\"shop\"=\"pastry\"]"], "rx": "sweet|mithai"}]}, {"g": "Retail", "items": [{"l": "Supermarkets & Grocery", "q": "supermarkets", "osm": ["[\"shop\"=\"supermarket\"]", "[\"shop\"=\"convenience\"]"], "rx": "mart|super market|kirana|provision"}, {"l": "Clothing & Fashion", "q": "clothing stores", "osm": ["[\"shop\"=\"clothes\"]", "[\"shop\"=\"boutique\"]"], "rx": "fashion|garments|collection|boutique"}, {"l": "Jewellery", "q": "jewellers", "osm": ["[\"shop\"=\"jewelry\"]"], "rx": "jewel|gold|ornament"}, {"l": "Electronics & Mobile Stores", "q": "electronics and mobile shops", "osm": ["[\"shop\"=\"electronics\"]", "[\"shop\"=\"mobile_phone\"]", "[\"shop\"=\"computer\"]"], "rx": "mobile|electronic|computer"}, {"l": "Footwear", "q": "footwear stores", "osm": ["[\"shop\"=\"shoes\"]"], "rx": "footwear|shoe"}, {"l": "Furniture & Home Decor", "q": "furniture showrooms", "osm": ["[\"shop\"=\"furniture\"]", "[\"shop\"=\"interior_decoration\"]"], "rx": "furniture|decor"}, {"l": "Opticals & Watches", "q": "watch and optical shops", "osm": ["[\"shop\"=\"watches\"]", "[\"shop\"=\"optician\"]"], "rx": "watch|optical"}, {"l": "Stationery & Books", "q": "stationery and book shops", "osm": ["[\"shop\"=\"stationery\"]", "[\"shop\"=\"books\"]"], "rx": "stationery|book"}]}, {"g": "Automobile", "items": [{"l": "Car Dealers & Showrooms", "q": "car showrooms", "osm": ["[\"shop\"=\"car\"]"], "rx": "motors|automobile|cars"}, {"l": "Two-Wheeler Dealers", "q": "two wheeler showrooms", "osm": ["[\"shop\"=\"motorcycle\"]"], "rx": "honda|hero|bajaj|tvs|yamaha|motors"}, {"l": "Garages & Service Centres", "q": "car repair and service centres", "osm": ["[\"shop\"=\"car_repair\"]", "[\"shop\"=\"motorcycle_repair\"]"], "rx": "garage|service|auto works"}, {"l": "Spare Parts", "q": "auto spare parts", "osm": ["[\"shop\"=\"car_parts\"]"], "rx": "spare|parts|auto"}, {"l": "Tyres & Batteries", "q": "tyre and battery shops", "osm": ["[\"shop\"=\"tyres\"]"], "rx": "tyre|tire|battery"}, {"l": "Driving & Transport Operators", "q": "transport and logistics companies", "osm": ["[\"office\"=\"logistics\"]"], "rx": "transport|logistics|travels|cargo"}]}, {"g": "Beauty & Fitness", "items": [{"l": "Salons & Spas", "q": "salons and spas", "osm": ["[\"shop\"=\"hairdresser\"]", "[\"shop\"=\"beauty\"]", "[\"leisure\"=\"spa\"]"], "rx": "salon|spa|parlour|beauty"}, {"l": "Gyms & Fitness", "q": "gyms", "osm": ["[\"leisure\"=\"fitness_centre\"]"], "rx": "gym|fitness"}, {"l": "Yoga Studios", "q": "yoga centres", "osm": ["[\"sport\"=\"yoga\"]"], "rx": "yoga"}, {"l": "Tattoo Studios", "q": "tattoo studios", "osm": ["[\"shop\"=\"tattoo\"]"], "rx": "tattoo"}]}, {"g": "Professional Services", "items": [{"l": "CA & Accountants", "q": "chartered accountants", "osm": ["[\"office\"=\"accountant\"]", "[\"office\"=\"tax_advisor\"]"], "rx": "associates|& co|chartered|tax"}, {"l": "Lawyers & Advocates", "q": "lawyers", "osm": ["[\"office\"=\"lawyer\"]"], "rx": "advocate|law|legal"}, {"l": "Insurance Agents", "q": "insurance agents", "osm": ["[\"office\"=\"insurance\"]"], "rx": "insurance|lic"}, {"l": "Financial Advisors & Brokers", "q": "stock brokers and financial advisors", "osm": ["[\"office\"=\"financial\"]", "[\"office\"=\"financial_advisor\"]"], "rx": "securities|finance|capital|invest|broking"}, {"l": "IT & Software Companies", "q": "software companies", "osm": ["[\"office\"=\"it\"]", "[\"office\"=\"company\"][\"company\"=\"software\"]"], "rx": "software|tech|solutions|infotech|systems"}, {"l": "Digital Marketing Agencies", "q": "digital marketing agencies", "osm": ["[\"office\"=\"advertising_agency\"]"], "rx": "digital|marketing|media|advertis"}, {"l": "Consultants", "q": "business consultants", "osm": ["[\"office\"=\"consulting\"]"], "rx": "consult"}, {"l": "Event Management", "q": "event management companies", "osm": [], "rx": "event"}, {"l": "Photographers & Studios", "q": "photography studios", "osm": ["[\"shop\"=\"photo\"]", "[\"craft\"=\"photographer\"]"], "rx": "studio|photo"}]}, {"g": "Finance & Banking", "items": [{"l": "Banks", "q": "banks", "osm": ["[\"amenity\"=\"bank\"]"], "rx": "bank"}, {"l": "NBFC & Loan Agencies", "q": "loan and finance companies", "osm": ["[\"office\"=\"financial\"]"], "rx": "finance|loan|credit"}, {"l": "Co-operative Societies", "q": "cooperative credit societies", "osm": [], "rx": "co-op|souharda|society|pattin"}]}, {"g": "Agriculture", "items": [{"l": "Agri Inputs (Seeds, Fertilisers)", "q": "fertilizer and seed shops", "osm": ["[\"shop\"=\"agrarian\"]"], "rx": "agro|agri|fertili|seeds|krishi"}, {"l": "Dairy & Milk", "q": "dairy", "osm": ["[\"shop\"=\"dairy\"]"], "rx": "dairy|milk"}, {"l": "Rice & Flour Mills", "q": "rice mills and flour mills", "osm": ["[\"craft\"=\"miller\"]"], "rx": "mill|rice"}, {"l": "Cold Storage & Warehousing", "q": "cold storage and warehouses", "osm": ["[\"building\"=\"warehouse\"]"], "rx": "cold storage|warehouse|godown"}, {"l": "Poultry & Farms", "q": "poultry farms", "osm": ["[\"landuse\"=\"farmyard\"]"], "rx": "poultry|farm"}]}, {"g": "Travel & Others", "items": [{"l": "Travel Agents", "q": "travel agencies", "osm": ["[\"shop\"=\"travel_agency\"]", "[\"office\"=\"travel_agent\"]"], "rx": "travels|tours|holidays"}, {"l": "Courier Services", "q": "courier services", "osm": ["[\"amenity\"=\"post_office\"]", "[\"office\"=\"courier\"]"], "rx": "courier|express"}, {"l": "Petrol Pumps", "q": "petrol pumps", "osm": ["[\"amenity\"=\"fuel\"]"], "rx": "petrol|fuel"}, {"l": "Places of Worship / Trusts", "q": "temples and trusts", "osm": ["[\"amenity\"=\"place_of_worship\"]"], "rx": "temple|trust|math"}, {"l": "NGOs", "q": "ngos", "osm": ["[\"office\"=\"ngo\"]"], "rx": "foundation|trust|seva"}, {"l": "Laundry & Dry Cleaners", "q": "laundry and dry cleaners", "osm": ["[\"shop\"=\"laundry\"]", "[\"shop\"=\"dry_cleaning\"]"], "rx": "laundry|dry clean"}, {"l": "Pet Shops", "q": "pet shops", "osm": ["[\"shop\"=\"pet\"]"], "rx": "pet"}]}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const OVERPASS=["https://overpass-api.de/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+let LEADS=[],CUR=null;
+
+(function init(){
+  $("cat").innerHTML=CATS.map((g,gi)=>`<optgroup label="${esc(g.g)}">`+g.items.map((c,ci)=>`<option value="${gi}.${ci}">${esc(c.l)}</option>`).join("")+`</optgroup>`).join("")+`<optgroup label="Other"><option value="custom">Other – use my keyword only</option></optgroup>`;
+  const k=localStorage.getItem("anacog_places_key");if(k)$("pkey").value=k;
+  const last=JSON.parse(localStorage.getItem("anacog_leads_form")||"{}");for(const f of ["country","state","city","area","kw","cat","n"])if(last[f])$(f).value=last[f];
+})();
+function saveKeys(){localStorage.setItem("anacog_places_key",$("pkey").value.trim());$("keymsg").textContent="Saved ✓";$("keybox").open=false}
+function getCat(){const v=$("cat").value;if(v==="custom")return{l:$("kw").value.trim()||"business",q:$("kw").value.trim(),osm:[],rx:$("kw").value.trim()};const[a,b]=v.split(".").map(Number);return CATS[a].items[b]}
+
+async function run(){
+  const f={country:$("country").value.trim(),state:$("state").value.trim(),city:$("city").value.trim(),area:$("area").value.trim(),kw:$("kw").value.trim(),cat:$("cat").value,n:+$("n").value};
+  if(!f.city){$("status").innerHTML='<span class="err">Enter a city or district.</span>';return}
+  if(f.cat==="custom"&&!f.kw){$("status").innerHTML='<span class="err">Type a keyword for "Other".</span>';return}
+  localStorage.setItem("anacog_leads_form",JSON.stringify(f));
+  const cat=getCat();CUR={f,cat};
+  const place=[f.area,f.city,f.state,f.country].filter(Boolean).join(", ");
+  const src=document.querySelector('input[name=src]:checked').value;
+  const pkey=localStorage.getItem("anacog_places_key")||$("pkey").value.trim();
+  $("go").disabled=true;$("out").innerHTML="";LEADS=[];
+  try{
+    if(src==="google"||(src==="auto"&&pkey)){
+      if(!pkey)throw new Error("Add a Google Places API key, or choose Free (OSM).");
+      $("status").textContent="Searching Google Places…";
+      LEADS=await googleLeads(`${f.kw?f.kw+" ":""}${cat.q} in ${place}`,pkey,f.n);
+    }else{
+      $("status").textContent="Locating "+place+"…";
+      LEADS=await osmLeads(place,cat,f);
+    }
+    LEADS.forEach(l=>l.score=scoreLead(l));LEADS.sort((a,b)=>b.score-a.score);
+    $("status").textContent=LEADS.length?"":"";
+    render(place,cat);
+  }catch(e){$("status").innerHTML='<span class="err">'+esc(e.message)+'</span>';render(place,cat)}
+  $("go").disabled=false;
+}
+
+async function googleLeads(q,key,n){
+  const out=[];let token="";
+  do{
+    const body={textQuery:q,pageSize:20};if(token)body.pageToken=token;
+    const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,
+      "X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.rating,places.userRatingCount,places.googleMapsUri,places.businessStatus,places.primaryTypeDisplayName,nextPageToken"},body:JSON.stringify(body)});
+    const d=await r.json();if(!r.ok)throw new Error("Google: "+(d.error?.message||r.status));
+    for(const p of d.places||[]){if(p.businessStatus&&p.businessStatus!=="OPERATIONAL")continue;
+      out.push({name:p.displayName?.text,addr:p.formattedAddress,phone:p.internationalPhoneNumber||p.nationalPhoneNumber||"",web:p.websiteUri||"",rating:p.rating||0,reviews:p.userRatingCount||0,maps:p.googleMapsUri||"",type:p.primaryTypeDisplayName?.text||"",src:"Google"})}
+    token=d.nextPageToken||"";if(token)await new Promise(r=>setTimeout(r,1500));
+  }while(token&&out.length<n);
+  return out.slice(0,n);
+}
+
+async function geocode(place,f){
+  const tries=[`https://nominatim.openstreetmap.org/search?format=json&limit=1&featureType=settlement&q=${encodeURIComponent(place)}`,`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(place)}`];
+  for(const u of tries){const r=await fetch(u);const d=await r.json();if(d.length)return d[0]}
+  throw new Error("Couldn't find that place. Check the spelling.");
+}
+async function osmLeads(place,cat,f){
+  const g=await geocode(place,f);let[s,n,w,e]=g.boundingbox.map(Number);
+  const lat=+g.lat,lon=+g.lon,half=f.area?0.04:0.15;
+  if(n-s>half*2.5||e-w>half*2.5){s=lat-half;n=lat+half;w=lon-half;e=lon+half}
+  const bb=`(${s},${w},${n},${e})`;
+  const rx=(f.kw?f.kw.replace(/[^\w\s|-]/g,"")+"|":"")+(cat.rx||"");
+  let parts=cat.osm.map(t=>`nwr${t}["name"]${bb};`);
+  if(rx)parts.push(`nwr["name"~"${rx.replace(/"/g,"")}",i]["shop"]${bb};nwr["name"~"${rx.replace(/"/g,"")}",i]["office"]${bb};nwr["name"~"${rx.replace(/"/g,"")}",i]["craft"]${bb};nwr["name"~"${rx.replace(/"/g,"")}",i]["amenity"]${bb};nwr["name"~"${rx.replace(/"/g,"")}",i]["industrial"]${bb};nwr["name"~"${rx.replace(/"/g,"")}",i]["building"]${bb};`);
+  const q=`[out:json][timeout:40];(${parts.join("")});out center tags ${Math.max(f.n*3,60)};`;
+  $("status").textContent="Finding businesses…";
+  let d=null,last="";
+  for(const ep of OVERPASS){try{const r=await fetch(ep,{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}});if(!r.ok){last=r.status;continue}d=await r.json();if(d.elements)break}catch(x){last=x.message}}
+  if(!d)throw new Error("Map server busy ("+last+"). Try again in a minute.");
+  const seen=new Set(),out=[];
+  for(const el of d.elements){const t=el.tags||{};const nm=t.name||t["name:en"];if(!nm)continue;const k=nm.toLowerCase();if(seen.has(k))continue;seen.add(k);
+    const la=el.lat??el.center?.lat,lo=el.lon??el.center?.lon;
+    const addr=[t["addr:housenumber"],t["addr:street"],t["addr:suburb"]||t["addr:neighbourhood"],t["addr:city"]||f.city].filter(Boolean).join(", ");
+    out.push({name:nm,addr,phone:t.phone||t["contact:phone"]||t["contact:mobile"]||"",web:t.website||t["contact:website"]||"",email:t.email||t["contact:email"]||"",rating:0,reviews:0,
+      maps:la?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(nm+" "+f.city)}`:"",type:(t.shop||t.amenity||t.office||t.craft||t.healthcare||t.tourism||"").replace(/_/g," "),src:"OSM"})}
+  return out.slice(0,f.n);
+}
+
+function scoreLead(l){let s=3;if(l.phone)s+=3;if(l.web)s+=1.5;if(l.email)s+=.5;if(l.rating>=4)s+=1;if(l.reviews>=50)s+=1;else if(l.reviews>=10)s+=.5;return Math.min(10,Math.round(s*10)/10)}
+function cleanPhone(p){let d=(p||"").replace(/[^\d+]/g,"");if(d.startsWith("+"))return d.slice(1);d=d.replace(/^0+/,"");return d.length===10?"91"+d:d}
+
+function render(place,cat){
+  const f=CUR.f;const city=f.city;
+  const gq=encodeURIComponent(`${f.kw?f.kw+" ":""}${cat.q} in ${place}`);
+  let h=`<div class="card"><h2>${LEADS.length} leads · ${esc(cat.l)} · ${esc(place)}</h2>
+  <p class="muted">Sorted by lead score (phone, website, rating, reviews). Tap <b>Analyse</b> to send a lead to Anacog.</p>
+  ${LEADS.length?`<button class="ghost" onclick="csv()">Download CSV</button><button class="ghost" onclick="copyList()">Copy list</button>`:""}
+  <div class="ext" style="margin-top:8px"><span class="muted">More leads: </span><a target="_blank" href="https://www.google.com/maps/search/${gq}">Google Maps</a><a target="_blank" href="https://www.justdial.com/${encodeURIComponent(city)}/${encodeURIComponent(cat.q.replace(/ /g,"-"))}">JustDial</a><a target="_blank" href="https://dir.indiamart.com/search.mp?ss=${encodeURIComponent(cat.q+" "+city)}">IndiaMART</a></div></div>`;
+  h+=LEADS.map((l,i)=>{const cls=l.score>=7?"hi":l.score>=5?"mid":"";const ph=cleanPhone(l.phone);
+    const an=`../anacog/?name=${encodeURIComponent(l.name)}&what=${encodeURIComponent((l.type||cat.l)+" business"+(l.web?" – website "+l.web:""))}&city=${encodeURIComponent([city,f.state].filter(Boolean).join(", "))}&notes=${encodeURIComponent("Category: "+cat.l+(l.addr?". Address: "+l.addr:"")+(l.rating?". Google rating "+l.rating+" ("+l.reviews+" reviews)":""))}&auto=1`;
+    return `<div class="lead"><span class="score ${cls}">${l.score}/10</span><h3>${i+1}. ${esc(l.name)}</h3>
+    <div class="muted">${esc(l.type||cat.l)}${l.rating?` · ⭐ ${l.rating} (${l.reviews})`:""} · ${l.src}</div>
+    ${l.addr?`<div>${esc(l.addr)}</div>`:""}${l.phone?`<div>📞 ${esc(l.phone)}</div>`:""}${l.web?`<div>🌐 ${esc(l.web)}</div>`:""}
+    <div class="acts">${ph?`<a href="tel:+${ph}">Call</a><a target="_blank" href="https://wa.me/${ph}">WhatsApp</a>`:`<a target="_blank" href="https://www.google.com/search?q=${encodeURIComponent(l.name+" "+city+" phone number")}">Find phone</a>`}
+    ${l.web?`<a target="_blank" href="${esc(l.web)}">Website</a>`:""}${l.maps?`<a target="_blank" href="${esc(l.maps)}">Map</a>`:""}<a class="an" href="${an}">Analyse →</a></div></div>`}).join("");
+  if(!LEADS.length&&!$("status").textContent)h+=`<div class="card muted">No leads in the free map data for this. Try a nearby bigger city, another category, the Google source, or the Google Maps / JustDial links above.</div>`;
+  $("out").innerHTML=h;
+}
+function csv(){const rows=[["Name","Type","Address","Phone","Website","Rating","Reviews","Score","Source","Map"]].concat(LEADS.map(l=>[l.name,l.type,l.addr,l.phone,l.web,l.rating||"",l.reviews||"",l.score,l.src,l.maps]));
+  const t=rows.map(r=>r.map(x=>`"${String(x??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/csv"}));a.download=`leads-${CUR.cat.l}-${CUR.f.city}.csv`.replace(/[^\w.-]+/g,"-");a.click()}
+function copyList(){navigator.clipboard.writeText(LEADS.map((l,i)=>`${i+1}. ${l.name}${l.phone?" – "+l.phone:""}${l.addr?" – "+l.addr:""}`).join("\n")).then(()=>alert("Copied"))}
+</script>
+</body>
+</html>
